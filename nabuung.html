@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<title>Mari Menabung Demi Masa Depan</title>
+
+<style>
+body{font-family:Arial;background:#f0f2f5;text-align:center;padding:20px;}
+.box{background:white;width:380px;margin:auto;padding:20px;border-radius:15px;box-shadow:0 0 10px rgba(0,0,0,0.2);}
+input,select{width:90%;padding:8px;margin:6px;}
+button{padding:10px;border:none;background:#4CAF50;color:white;border-radius:8px;margin:5px;cursor:pointer;}
+.card{background:#fafafa;padding:10px;margin:10px;border-radius:10px;}
+.progress{width:100%;background:#ddd;border-radius:10px;}
+.bar{height:20px;background:#4CAF50;border-radius:10px;width:0%;}
+.hidden{display:none;}
+</style>
+</head>
+
+<body>
+
+<div class="box">
+
+<h2>💰 Mari Menabung Demi Masa Depan</h2>
+
+<button onclick="showList()">📋 Target</button>
+<button onclick="showForm()">➕ Buat</button>
+
+<!-- FORM -->
+<div id="formPage">
+<input id="nama" placeholder="Nama Tabungan">
+<input id="target" placeholder="Target Tabungan">
+
+<select id="periode">
+<option value="">Pilih Periode</option>
+<option>Hari</option>
+<option>Minggu</option>
+<option>Bulan</option>
+</select>
+
+<input id="setoran" placeholder="Nabung tiap periode berapa">
+
+<p>Mulai menabung kapan?</p>
+<input type="date" id="mulai" placeholder="DD/MM/YYYY">
+
+<p id="estimasi"></p>
+<button onclick="simpanTarget()">Simpan</button>
+</div>
+
+<!-- LIST -->
+<div id="listPage" class="hidden">
+<h3>Daftar Target</h3>
+<div id="listData"></div>
+</div>
+
+<!-- MENABUNG -->
+<div id="nabungPage" class="hidden">
+<h3 id="judul"></h3>
+<p id="info"></p>
+<h2 id="saldo">Rp 0</h2>
+<div class="progress">
+<div class="bar" id="bar"></div>
+</div>
+<input id="nominal" placeholder="Nominal">
+<button onclick="tambah()">➕ Tambah</button>
+<button onclick="kurang()">➖ Kurang</button>
+<button onclick="setorRencana()">💸 Setor Sesuai Rencana</button>
+<button onclick="showList()">⬅ Kembali</button>
+</div>
+
+</div>
+
+<script>
+// ===== UTIL =====
+function rupiah(n){return Number(n).toLocaleString("id-ID");}
+function angka(x){return Number(x.replace(/\D/g,""))||0;}
+function auto(e){
+  let v=e.target.value.replace(/\D/g,"");
+  e.target.value=v?rupiah(v):"";
+}
+target.addEventListener("input",auto);
+nominal.addEventListener("input",auto);
+setoran.addEventListener("input",auto);
+
+// ===== DATA =====
+let data = JSON.parse(localStorage.getItem("tabungan"))||[];
+let aktif=null;
+let editIndex = null;
+
+function save(){ localStorage.setItem("tabungan",JSON.stringify(data)); }
+
+// ===== NAV =====
+function hideAll(){ formPage.classList.add("hidden"); listPage.classList.add("hidden"); nabungPage.classList.add("hidden"); }
+function showForm(){ hideAll(); formPage.classList.remove("hidden"); }
+function showList(){ hideAll(); listPage.classList.remove("hidden"); renderList(); }
+function showNabung(i){ aktif=i; hideAll(); nabungPage.classList.remove("hidden"); renderNabung(); }
+
+// ===== ESTIMASI =====
+setoran.addEventListener("input",hitungEstimasi);
+target.addEventListener("input",hitungEstimasi);
+periode.addEventListener("change",hitungEstimasi);
+document.getElementById("mulai").addEventListener("change",hitungEstimasi);
+
+function hitungEstimasi(){
+  let t=angka(target.value);
+  let s=angka(setoran.value);
+  let p=periode.value;
+  let mulai=document.getElementById("mulai").value;
+  if(!t||!s||!p||!mulai){ estimasi.innerText=""; return; }
+  let butuh=Math.ceil(t/s);
+  let start = new Date(mulai);
+  let endDate = new Date(start);
+  if(p==="Hari") endDate.setDate(start.getDate() + butuh);
+  else if(p==="Minggu") endDate.setDate(start.getDate() + butuh*7);
+  else if(p==="Bulan") endDate.setMonth(start.getMonth() + butuh);
+  let options = { year: 'numeric', month: 'long', day: 'numeric' };
+  let tanggalSelesai = endDate.toLocaleDateString('id-ID', options);
+  estimasi.innerText = `💡 Target tercapai sekitar ${butuh} ${p}\n📅 Perkiraan selesai: ${tanggalSelesai}`;
+}
+
+// ===== BUAT / SIMPAN TARGET =====
+function simpanTarget(){
+  let n=nama.value;
+  let t=angka(target.value);
+  let p=periode.value;
+  let s=angka(setoran.value);
+  let mulai=document.getElementById("mulai").value;
+
+  if(!n||!t||!p||!s||!mulai){ alert("Isi semua!"); return; }
+
+  if(editIndex !== null){
+    data[editIndex] = { nama:n,target:t,periode:p,setoran:s,saldo:data[editIndex].saldo,mulai:mulai };
+    editIndex=null;
+  } else {
+    data.push({ nama:n,target:t,periode:p,setoran:s,saldo:0,mulai:mulai });
+  }
+
+  save();
+  nama.value=""; target.value=""; periode.value=""; setoran.value=""; document.getElementById("mulai").value="";
+  estimasi.innerText="";
+  showList();
+}
+
+// ===== HAPUS & EDIT =====
+function hapusTarget(i){ if(!confirm("Yakin mau hapus tabungan ini?")) return; data.splice(i,1); save(); renderList(); }
+function editTarget(i){
+  let d = data[i];
+  nama.value=d.nama;
+  target.value=rupiah(d.target);
+  periode.value=d.periode;
+  setoran.value=rupiah(d.setoran);
+  document.getElementById("mulai").value=d.mulai || "";
+  editIndex=i;
+  showForm();
+}
+
+// ===== LIST =====
+function renderList(){
+  listData.innerHTML="";
+  if(data.length==0){ listData.innerHTML="Belum ada target"; return; }
+  data.forEach((d,i)=>{
+    let persen=(d.saldo/d.target)*100; if(persen>100) persen=100;
+    let tanggalMulai=d.mulai?new Date(d.mulai).toLocaleDateString('id-ID'):"-";
+    listData.innerHTML+=`
+      <div class="card">
+      <b>${d.nama}</b><br>
+      Rp ${rupiah(d.saldo)} / Rp ${rupiah(d.target)}<br>
+      ${persen.toFixed(1)}%<br>
+      Mulai: ${tanggalMulai}<br>
+      <button onclick="showNabung(${i})">Menabung</button>
+      <button onclick="editTarget(${i})" style="background:orange">Edit</button>
+      <button onclick="hapusTarget(${i})" style="background:red">Hapus</button>
+      </div>`;
+  });
+}
+
+// ===== NABUNG =====
+function renderNabung(){
+  let d=data[aktif];
+  judul.innerText=d.nama;
+  let butuh=Math.ceil((d.target - d.saldo)/d.setoran);
+  if(butuh < 0) butuh = 0;
+
+  let start = d.mulai ? new Date(d.mulai) : new Date();
+  let endDate = new Date(start);
+  if(d.periode==="Hari") endDate.setDate(start.getDate() + butuh);
+  else if(d.periode==="Minggu") endDate.setDate(start.getDate() + butuh*7);
+  else if(d.periode==="Bulan") endDate.setMonth(start.getMonth() + butuh);
+
+  let options = { year: 'numeric', month: 'long', day: 'numeric' };
+  let tanggalSelesai = endDate.toLocaleDateString('id-ID', options);
+
+  // CEK apakah tabungan selesai
+  if(d.saldo >= d.target){
+    info.innerText = `💖 HORE! Selamat kamu sudah menyelesaikan tabungan ini!\nTarget Rp ${rupiah(d.target)} tercapai.`;
+    document.querySelector("#nominal").disabled = true;
+    document.querySelector("button[onclick='tambah()']").disabled = true;
+    document.querySelector("button[onclick='kurang()']").disabled = true;
+    document.querySelector("button[onclick='setorRencana()']").disabled = true;
+    bar.style.background = "#FFD700"; // ubah warna progress jadi emas
+  } else {
+    info.innerText = `Target Rp ${rupiah(d.target)}
+Nabung Rp ${rupiah(d.setoran)} per ${d.periode}
+Estimasi ${butuh} ${d.periode}\nPerkiraan selesai: ${tanggalSelesai}`;
+    document.querySelector("#nominal").disabled = false;
+    document.querySelector("button[onclick='tambah()']").disabled = false;
+    document.querySelector("button[onclick='kurang()']").disabled = false;
+    document.querySelector("button[onclick='setorRencana()']").disabled = false;
+    bar.style.background = "#4CAF50"; // warna normal
+  }
+
+  saldo.innerText="Rp "+rupiah(d.saldo);
+  let persen=(d.saldo/d.target)*100; if(persen>100) persen=100;
+  bar.style.width=persen+"%";
+}
+
+// ===== TAMBAH =====
+function tambah(){ 
+  let n=angka(nominal.value); if(n<=0) return; 
+  data[aktif].saldo+=n; 
+  save(); 
+  renderNabung(); 
+  nominal.value=""; 
+}
+
+// ===== KURANG =====
+function kurang(){ 
+  let n=angka(nominal.value); if(n<=0) return; 
+  data[aktif].saldo-=n; if(data[aktif].saldo<0)data[aktif].saldo=0; 
+  save(); renderNabung(); 
+  nominal.value=""; 
+}
+
+// ===== SETOR OTOMATIS =====
+function setorRencana(){ 
+  let d=data[aktif]; 
+  d.saldo+=d.setoran; 
+  save(); renderNabung(); 
+}
+
+// START
+showList();
+</script>
+
+</body>
+</html>
